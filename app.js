@@ -233,10 +233,10 @@ function setLimitCharsEnabled(enabled) {
 
 function validateInputs() {
   syncInputsFromDom();
-  const normalized = state.inputs.map((v) => normalizeWord(v)).filter(Boolean);
-  if (normalized.length < MIN_INPUTS) {
-    throw new Error('文字列を2つ以上入力してください。');
-  }
+  // 空欄も「文字数0の文字列」として検索対象に残す。
+  // filter(Boolean) すると入力欄と検索結果の対応までずれてしまうため、
+  // フォームの数と同じ要素数を常に維持する。
+  const normalized = state.inputs.map((v) => normalizeWord(v));
 
   const targetDicts = selectedDictValues('targetDict');
   if (targetDicts.length === 0) {
@@ -297,6 +297,12 @@ function search() {
         commonKeys.push(sig);
       }
     }
+    // 表示上限を適用する前に短い追加文字列から並べる。
+    // 辞書の収録順で先に打ち切ると、短い有用な解が結果から漏れてしまう。
+    commonKeys.sort((a, b) => {
+      const lengthDiff = signatureLength(a) - signatureLength(b);
+      return lengthDiff || signatureToDisplay(a).localeCompare(signatureToDisplay(b), 'ja');
+    });
 
     let xAnagramIndex = null;
     if (settings.useXDictLimit) {
@@ -319,8 +325,6 @@ function search() {
         break;
       }
     }
-
-    allRows.sort((a, b) => signatureLength(a.sig) - signatureLength(b.sig));
 
     summaryEl.textContent = `解の数：${allRows.length}`;
     if (allRows.length === 0) {
